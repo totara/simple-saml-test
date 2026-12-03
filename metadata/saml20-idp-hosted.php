@@ -57,6 +57,37 @@ $encryption = match ($encryption_mode) {
     default => throw new \Exception("Unknown ENCRYPTION value '{$encryption_mode}'. Use on or off."),
 };
 
+/*
+ * Checking the signatures on messages from service providers, picked with the SIGNATURE_VALIDATION environment variable.
+ * custom-saml20-idp-hosted.php still wins over this.
+ *
+ * off: logout messages are never checked.
+ * on: logout messages are checked when they carry a signature. Unsigned ones are still accepted.
+ * required: logout messages must be signed, and the signature must be valid.
+ *
+ * AuthnRequests follow AuthnRequestsSigned in the service provider's metadata in every mode, because SimpleSAMLphp turns
+ * it into validate.authnrequest on the service provider and that wins over these values. validate.authnrequest here only
+ * matters for a service provider whose metadata leaves the attribute out.
+ */
+$signature_validation_mode = getenv('SIGNATURE_VALIDATION') ?: 'off';
+$signature_validation = match ($signature_validation_mode) {
+    'off' => [
+        'validate.logout' => false,
+        'redirect.validate' => false,
+    ],
+    'on' => [
+        'redirect.validate' => false,
+    ],
+    'required' => [
+        'validate.logout' => true,
+        'validate.authnrequest' => true,
+        'redirect.validate' => true,
+    ],
+    default => throw new \Exception(
+        "Unknown SIGNATURE_VALIDATION value '{$signature_validation_mode}'. Use off, on or required."
+    ),
+};
+
 $metadata['urn:x-simplesaml:idp-' . getenv('LISTEN_PORT')] = array_merge([
     /*
      * The hostname of the server (VHOST) that will use this SAML entity.
@@ -71,8 +102,6 @@ $metadata['urn:x-simplesaml:idp-' . getenv('LISTEN_PORT')] = array_merge([
      */
     'auth' => 'example-userpass',
 
-    'validate.logout' => false,
-    'redirect.validate' => false,
     'redirect.sign' => true,
 
     /* Uncomment the following to use the uri NameFormat on attributes. */
@@ -116,4 +145,4 @@ $metadata['urn:x-simplesaml:idp-' . getenv('LISTEN_PORT')] = array_merge([
         ],
     ],
     */
-], $certificates, $encryption, $extra);
+], $certificates, $encryption, $signature_validation, $extra);
