@@ -13,6 +13,7 @@ We currently embed SimpleSAMLphp version **2.0.3**. If you'd like to test with t
 | `SITE_TITLE`  | Override the default site title, used when running multiple to tell them apart. |
 | `CERTIFICATES` | Which signing keys the IdP uses: `default`, `rollover`, `new` or `expired`. See [Certificates](#certificates). |
 | `ENCRYPTION` | Whether the IdP encrypts assertions: `off` (default) or `on`. See [Encryption](#encryption). |
+| `SIGNATURE_VALIDATION` | Whether the IdP checks signatures on logout messages from service providers: `off` (default), `on` or `required`. See [Signature Validation](#signature-validation). |
 
 ## Getting Started
 
@@ -189,6 +190,39 @@ With encryption on, the service provider's metadata must include an encryption c
 fails with `Missing encryption key for entity`. A service provider's own metadata can still turn encryption on or off
 for that provider, and `'assertion.encryption'` in `custom-saml20-idp-hosted.php` wins over `ENCRYPTION`.
 
+### Signature Validation
+
+By default the IdP does not check the signatures on logout messages from service providers, so a service provider that
+signs them wrongly still works. Pick how strict it is with the `SIGNATURE_VALIDATION` environment variable:
+
+| Value | What the IdP checks |
+|-------|---------------------|
+| `off` (default) | Logout messages are never checked. AuthnRequests follow the service provider's metadata, see below. |
+| `on` | Logout messages are checked when they carry a signature. Unsigned logout messages are still accepted. |
+| `required` | Logout messages must be signed, and the signature must be valid. |
+
+AuthnRequests are the same in every mode. SimpleSAMLphp reads `AuthnRequestsSigned` from the service provider's metadata
+and that wins over this IdP's settings. With `AuthnRequestsSigned="true"` every AuthnRequest must carry a valid
+signature. With `AuthnRequestsSigned="false"` they are not checked at all, even when signed. Totara always publishes the
+attribute, so for Totara it follows the "Sign authentication requests" setting on the IdP in Totara. Refresh the service
+provider in Manage Service Providers after changing that setting. Only for a service provider whose metadata leaves the
+attribute out does `required` also make AuthnRequests need a signature.
+
+```shell
+docker run ... -e SIGNATURE_VALIDATION=on ... -it simple-saml-test:local
+```
+
+With docker-compose, `SIGNATURE_VALIDATION=on docker-compose up dev` works without editing the file.
+
+Any other value fails every request with `Unknown SIGNATURE_VALIDATION value`, like `CERTIFICATES`.
+
+The IdP checks signatures with the signing certificate in the service provider's metadata, so refresh the service
+provider in Manage Service Providers after it changes its certificate. A bad signature fails with `Unable to validate
+signature on query string.` on the HTTP-Redirect binding and `Unable to validate Signature` on the HTTP-POST binding.
+With `required`, an unsigned logout message fails with `Validation of received messages enabled, but no signature found
+on message.` `'validate.logout'`, `'validate.authnrequest'` and `'redirect.validate'` in
+`custom-saml20-idp-hosted.php` win over `SIGNATURE_VALIDATION`.
+
 ### Key Transport Algorithms
 
 When an assertion is encrypted, the IdP generates a one-off session key to encrypt it with, then wraps that session key
@@ -285,7 +319,8 @@ The front page (`/module.php/totara/`) shows what the IdP will send right now:
 + whether assertion encryption is on, with a warning when it is off
 + the key transport in effect (mode, block cipher, OAEP digest, MGF1 hash) and where it came from: `session`, `file`
   or `default`
-+ the `ENCRYPTION` and `CERTIFICATES` values, the entity ID and the number of service providers
++ the `ENCRYPTION`, `SIGNATURE_VALIDATION` and `CERTIFICATES` values, the entity ID and the number of service
+  providers
 + whether you are logged in at the IdP
 
 It also has the key transport dropdown, and links to admin, Manage Service Providers and IdP logout. It needs no login.
