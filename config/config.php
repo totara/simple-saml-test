@@ -63,7 +63,7 @@ $config = [
      * - 'certdir': The base directory for certificate and key material.
      * - 'loggingdir': Where to write logs.
      * - 'datadir': Storage of general data.
-     * - 'tempdir': Saving temporary files. SimpleSAMLphp will attempt to create
+     * - 'cachedir': Saving temporary files. SimpleSAMLphp will attempt to create
      *   this directory if it doesn't exist.
      * When specified as a relative path, this is relative to the SimpleSAMLphp
      * root directory.
@@ -71,7 +71,7 @@ $config = [
     'certdir' => 'cert/',
     'loggingdir' => '/tmp/log/',
     'datadir' => 'data/',
-    'tempdir' => '/tmp/simplesaml',
+    'cachedir' => '/tmp/simplesaml',
 
     /*
      * Some information about the technical persons running this installation.
@@ -928,12 +928,6 @@ $config = [
 
         // Saves the key transport picked on the login page into the session.
         35 => 'totara:KeyTransport',
-
-        45 => [
-            'class'         => 'core:StatisticsWithAttribute',
-            'attributename' => 'realm',
-            'type'          => 'saml20-idp-SSO',
-        ],
 
         /* When called without parameters, it will fallback to filter attributes 'the old way'
          * by checking the 'attributes' parameter in metadata on IdP hosted and SP remote.

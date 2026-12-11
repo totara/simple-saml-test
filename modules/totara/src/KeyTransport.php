@@ -89,7 +89,7 @@ class KeyTransport
      * @return array mode, block, digest, mgf and source (session, file or default)
      */
     public static function effective_config(): array {
-        require_once '/var/www/html/vendor/simplesamlphp/saml2/src/SAML2/totara-key-transport.php';
+        require_once '/var/www/html/vendor/simplesamlphp/saml2-legacy/src/SAML2/totara-key-transport.php';
         return totara_key_transport_config();
     }
 }

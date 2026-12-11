@@ -3,7 +3,7 @@
 This is a wrapper around SimpleSAMLphp which provides a test SAML Identity Provider to use in Totara instances. It is
 for testing the SAML2 connections only and should not be used in any production site.
 
-We currently embed SimpleSAMLphp version **2.0.3**. If you'd like to test with the 1.19.7 line please checkout the latest `v1.x` tags.
+We currently embed SimpleSAMLphp version **2.5.5**. If you'd like to test with the 1.19.7 line please checkout the latest `v1.x` tags.
 
 ## Configuration
 

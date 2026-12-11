@@ -29,10 +29,16 @@ class ThemeController implements TemplateControllerInterface
     public function display(array &$data): void {
         // Only a login for a service provider runs authproc.idp, which saves
         // the choice. The admin login does not, so it gets no picker.
-        if (empty($data['AuthState'])) {
+        // Since 2.3 the login controller passes formURL rather than AuthState,
+        // so read the state id from the request on the core login page only.
+        if (!isset($data['formURL']) || !str_contains($data['formURL'], 'core/loginuserpass?')) {
             return;
         }
-        $state = State::loadState($data['AuthState'], UserPassBase::STAGEID, true);
+        $state_id = $_GET['AuthState'] ?? null;
+        if (!is_string($state_id) || $state_id === '') {
+            return;
+        }
+        $state = State::loadState($state_id, UserPassBase::STAGEID, true);
         if (!isset($state['SPMetadata'])) {
             return;
         }

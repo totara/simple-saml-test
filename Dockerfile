@@ -1,9 +1,9 @@
 FROM node:18-alpine AS node_builder
 
 # Define the SAML version installed
-ARG SAML_VERSION=2.0.3
-ARG SAML_TAR_URL=https://github.com/simplesamlphp/simplesamlphp/releases/download/v${SAML_VERSION}/simplesamlphp-${SAML_VERSION}.tar.gz
-ARG SAML_TAR_NAME=simplesamlphp-${SAML_VERSION}.tar.gz
+ARG SAML_VERSION=2.5.5
+ARG SAML_TAR_URL=https://github.com/simplesamlphp/simplesamlphp/releases/download/v${SAML_VERSION}/simplesamlphp-${SAML_VERSION}-slim.tar.gz
+ARG SAML_TAR_NAME=simplesamlphp-${SAML_VERSION}-slim.tar.gz
 
 # Create and install the application, then cleanup the behaviour
 RUN mkdir /app && \
@@ -24,7 +24,7 @@ RUN composer init --no-interaction --name=totara/key-transport-deps && \
     composer require --no-interaction --no-progress phpseclib/phpseclib:^3.0
 
 
-FROM php:8.0-apache-buster AS dev
+FROM php:8.3-apache-bookworm AS dev
 
 COPY --from=node_builder /app/samlphp/ /var/www/html/
 
@@ -60,12 +60,12 @@ RUN mkdir -p /var/www/metadata_storage && \
 # --- configurable key transport -------------------------------------------
 # SimpleSAMLphp hardcodes rsa-oaep-mgf1p key transport and AES-128-CBC, so out
 # of the box there is no way to test an SP against anything else. This patches
-# a hook into the vendored saml2 library. It stays inert unless the mounted IdP
-# config sets key_transport.mode, so the image behaves exactly as before by
-# default.
+# a hook into the vendored saml2-legacy library. It stays inert unless the
+# mounted IdP config sets key_transport.mode, so the image behaves exactly as
+# before by default.
 COPY --from=key_transport_deps /key-transport/vendor/phpseclib /var/www/html/vendor/phpseclib
 COPY --from=key_transport_deps /key-transport/vendor/paragonie /var/www/html/vendor/paragonie
-COPY patches/totara-key-transport.php /var/www/html/vendor/simplesamlphp/saml2/src/SAML2/
+COPY patches/totara-key-transport.php /var/www/html/vendor/simplesamlphp/saml2-legacy/src/SAML2/
 COPY patches/key-transport.patch /tmp/key-transport.patch
 
 # --fuzz=0 so that bumping SAML_VERSION fails the build rather than silently
@@ -80,7 +80,7 @@ CMD ["apache2-foreground"]
 
 
 
-FROM php:8.0-apache-buster AS prod
+FROM php:8.3-apache-bookworm AS prod
 
 ENV SIMPLESAMLPHP_CONFIG_DIR=/var/www/config/
 ENV SIMPLESAMLPHP_METADATA_DIR=/var/www/metadata/
