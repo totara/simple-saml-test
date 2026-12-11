@@ -63,7 +63,7 @@ $config = [
      * - 'certdir': The base directory for certificate and key material.
      * - 'loggingdir': Where to write logs.
      * - 'datadir': Storage of general data.
-     * - 'tempdir': Saving temporary files. SimpleSAMLphp will attempt to create
+     * - 'cachedir': Saving temporary files. SimpleSAMLphp will attempt to create
      *   this directory if it doesn't exist.
      * When specified as a relative path, this is relative to the SimpleSAMLphp
      * root directory.
@@ -71,7 +71,7 @@ $config = [
     'certdir' => 'cert/',
     'loggingdir' => '/tmp/log/',
     'datadir' => 'data/',
-    'tempdir' => '/tmp/simplesaml',
+    'cachedir' => '/tmp/simplesaml',
 
     /*
      * Some information about the technical persons running this installation.
@@ -810,8 +810,7 @@ $config = [
      * the 'theme.controller' configuration option to a class that implements the
      * \SimpleSAML\XHTML\TemplateControllerInterface interface to use it.
      */
-    // Gives the login page override the key transport picker's options.
-    'theme.controller' => 'SimpleSAML\\Module\\totara\\ThemeController',
+    //'theme.controller' => '',
 
     /*
      * Templating options
@@ -916,6 +915,9 @@ $config = [
      * Both Shibboleth and SAML 2.0
      */
     'authproc.idp' => [
+        // NameID and signature algorithm settings that depend on the login. Before AttributeMap, see the filter.
+        5 => 'totara:ResponseSettings',
+
         /* Enable the authproc filter below to add URN prefixes to all attributes */
         10 => [
             'class' => 'core:AttributeMap', 'addurnprefix'
@@ -925,15 +927,6 @@ $config = [
 
         // Adopts language from attribute to use in UI
         30 => 'core:LanguageAdaptor',
-
-        // Saves the key transport picked on the login page into the session.
-        35 => 'totara:KeyTransport',
-
-        45 => [
-            'class'         => 'core:StatisticsWithAttribute',
-            'attributename' => 'realm',
-            'type'          => 'saml20-idp-SSO',
-        ],
 
         /* When called without parameters, it will fallback to filter attributes 'the old way'
          * by checking the 'attributes' parameter in metadata on IdP hosted and SP remote.

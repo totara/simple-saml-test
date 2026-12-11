@@ -8,6 +8,7 @@ use SimpleSAML\Locale\Translate;
 use SimpleSAML\Module;
 use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\totara\Metadata\Manager;
+use SimpleSAML\Module\totara\Settings;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
@@ -128,6 +129,8 @@ class ManageMetadata {
                     'name' => $entity['name'],
                     'entity_id' => $entity['entity_id'],
                     'idp_login' => Module::getModuleURL('saml/idp/singleSignOnService', ['spentityid' => $entity['entity_id']]),
+                    'settings' => Module::getModuleURL('totara/sp', ['entity' => $entity['entity_id']]),
+                    'override_count' => count(Settings::sp_saved($entity['entity_id'])),
                 ];
             }
         }

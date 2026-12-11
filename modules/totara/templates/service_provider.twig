@@ -1,0 +1,115 @@
+{% set pagetitle = name %}
+{% set frontpage_section = 'tmanage_metadata' %}
+{% extends "base.twig" %}
+
+{% block content %}
+    {%- include "@totara/x_menu.twig" %}
+
+    <h2>{{ name }}</h2>
+    <p>
+        <code>{{ entity_id }}</code><br>
+        <a href="{{ metadata_url }}">{{ '{totara:link_manage_metadata}'|trans }}</a> |
+        <a href="{{ view_url }}">View Metadata</a> |
+        <a href="{{ idp_login }}">IdP Login</a>
+    </p>
+
+    <h3>Read from its metadata</h3>
+    <p>
+        From <code>{{ url }}</code>, fetched {{ fetched }}. <a href="{{ refresh_url }}">Refresh</a> after changing the
+        service provider's settings.
+    </p>
+    <table class="attributes pure-table pure-table-striped">
+        {% for label, row in read %}
+        <tr>
+            <th>{{ label }}</th>
+            <td><code>{{ row[0] }}</code>{% if row[1] %}<br><small>{{ row[1] }}</small>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        <tr>
+            <th>Metadata signature</th>
+            <td>{{ signature.status }}{% if signature.detail %}<br><small>{{ signature.detail }}</small>{% endif %}</td>
+        </tr>
+        <tr>
+            <th>Last AuthnRequest</th>
+            <td>
+                {% if observed and observed.signed %}
+                Signed with <code>{{ observed.algorithm }}</code>, {{ observed.at }}
+                {% elseif observed %}
+                Unsigned, {{ observed.at }}
+                {% else %}
+                None seen yet
+                {% endif %}
+                <br><small>What "Match the service provider" uses for the signature algorithm.</small>
+            </td>
+        </tr>
+    </table>
+
+    <h3 id="overrides">Settings for this service provider</h3>
+    <p>
+        Each one overrides the <a href="{{ global_settings_url }}">global setting</a> for this service provider only.
+        Certificates, the service provider without an encryption certificate, and the WantAuthnRequestsSigned the IdP
+        publishes are global only, because SimpleSAMLphp only reads them from the IdP.
+    </p>
+
+    {% if result == 'saved' %}
+    <div class="message-box success">Settings for this service provider saved.</div>
+    {% elseif result == 'reset' %}
+    <div class="message-box success">This service provider uses the global settings again.</div>
+    {% endif %}
+    {% if errors %}
+    <div class="message-box error">Nothing was saved. Fix the settings marked below.</div>
+    {% endif %}
+
+    <form method="post" class="pure-form pure-form-aligned" action="#overrides">
+        {% for group, rows in settings %}
+        <fieldset>
+            <legend><strong>{{ group }}</strong></legend>
+            {% for key, row in rows %}
+            {% set current = posted[key] ?? row.value %}
+            <div class="pure-control-group">
+                <label for="setting-{{ key }}">{{ row.label }}</label>
+                {% if row.options is null %}
+                <input type="number" min="1" id="setting-{{ key }}" name="{{ key }}" value="{{ current == 'global' ? '' : current }}" placeholder="Global ({{ row.global_label }})">
+                {% else %}
+                <select id="setting-{{ key }}" name="{{ key }}">
+                    {% for value, label in row.options %}
+                    <option value="{{ value }}"{% if value == current %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+                {% if errors[key] is defined %}<span class="pure-form-message-inline"><strong>{{ errors[key] }}</strong></span>{% endif %}
+                <div class="pure-controls totara-setting-help">
+                    <small>
+                        {% if row.help %}{{ row.help }}<br>{% endif %}
+                        {% if row.options is null %}Leave blank to use the global value.<br>{% endif %}
+                        {% if row.overridden %}
+                        <strong>Overridden:</strong> custom-saml20-idp-hosted.php sets {% for name in row.overridden %}<code>{{ name }}</code>{{ not loop.last ? ', ' }}{% endfor %}, which wins over this.
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+            {% if key == 'key_transport_block' %}
+            <div class="pure-controls totara-setting-help">
+                <small>Sent to this service provider now: <code>{{ key_transport.mode }}</code>, block
+                <code>{{ key_transport.block }}</code>, OAEP digest <code>{{ key_transport.digest }}</code>, MGF1
+                <code>{{ key_transport.mgf }}</code> ({{ key_transport.source }}), when assertion encryption is on.</small>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </fieldset>
+        {% endfor %}
+        <div class="pure-controls">
+            <button type="submit" class="pure-button pure-button-red">Save</button>
+        </div>
+    </form>
+
+    {% if override_count %}
+    <form method="post" class="pure-form totara-reset" action="#overrides">
+        <button type="submit" name="reset" value="1" class="pure-button confirm-reset">Use the global settings for everything</button>
+    </form>
+    {% endif %}
+{% endblock %}
+
+{% block postload %}
+    <script src="{{ asset('js/admin_settings.js', 'totara') }}"></script>
+{% endblock %}

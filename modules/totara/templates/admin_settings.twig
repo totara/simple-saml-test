@@ -1,0 +1,84 @@
+{% set pagetitle = '{totara:settings:page_title}'|trans %}
+{% set frontpage_section = 'tidp_settings' %}
+{% extends "base.twig" %}
+
+{% block content %}
+    {%- include "@totara/x_menu.twig" %}
+
+    <h2>{{ '{totara:settings:page_title}'|trans }}</h2>
+    <p>
+        Saved in the metadata storage volume next to the service provider list, so they last until that volume is
+        removed or you reset them here. They apply to every service provider from the next request, except where a
+        service provider overrides them on its own page, linked from Manage Service Providers.
+        <a href="{{ status_url }}">See what the IdP sends now</a>.
+    </p>
+
+    {% include "@totara/old_env_vars.twig" %}
+
+    {% if result == 'saved' %}
+    <div class="message-box success">Settings saved.</div>
+    {% elseif result == 'saved-metadata' %}
+    <div class="message-box warning">
+        Settings saved. The <a href="{{ idp_metadata_url }}">IdP metadata</a> changed
+        ({{ metadata_changed|join(', ') }}), so refresh it in the service provider.
+    </div>
+    {% elseif result == 'reset' %}
+    <div class="message-box {{ metadata_changed ? 'warning' : 'success' }}">
+        All settings are back to their defaults.
+        {% if metadata_changed %}
+        The <a href="{{ idp_metadata_url }}">IdP metadata</a> changed ({{ metadata_changed|join(', ') }}), so refresh it
+        in the service provider.
+        {% endif %}
+    </div>
+    {% endif %}
+    {% if errors %}
+    <div class="message-box error">Nothing was saved. Fix the settings marked below.</div>
+    {% endif %}
+
+    <form method="post" class="pure-form pure-form-aligned">
+        {% for group, rows in settings %}
+        <fieldset>
+            <legend><strong>{{ group }}</strong></legend>
+            {% for key, row in rows %}
+            {% set current = posted[key] ?? row.value %}
+            <div class="pure-control-group">
+                <label for="setting-{{ key }}">{{ row.label }}</label>
+                {% if row.options is null %}
+                <input type="number" min="1" id="setting-{{ key }}" name="{{ key }}" value="{{ current }}">
+                {% else %}
+                <select id="setting-{{ key }}" name="{{ key }}">
+                    {% for value, label in row.options %}
+                    <option value="{{ value }}"{% if value == current %} selected{% endif %}>{{ label }}{% if label == row.default_label %} (default){% endif %}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+                {% if errors[key] is defined %}<span class="pure-form-message-inline"><strong>{{ errors[key] }}</strong></span>{% endif %}
+                <div class="pure-controls totara-setting-help">
+                    <small>
+                        {% if row.help %}{{ row.help }}<br>{% endif %}
+                        {% if row.overridden %}
+                        <strong>Overridden:</strong> custom-saml20-idp-hosted.php sets {% for name in row.overridden %}<code>{{ name }}</code>{{ not loop.last ? ', ' }}{% endfor %}, which wins over this.
+                        {% elseif row.source == 'saved' %}
+                        Saved. Default is {{ row.default_label }}.
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+            {% endfor %}
+        </fieldset>
+        {% endfor %}
+        <div class="pure-controls">
+            <button type="submit" class="pure-button pure-button-red">Save</button>
+        </div>
+    </form>
+
+    <form method="post" class="pure-form totara-reset">
+        <h3>Reset</h3>
+        <p>Remove every saved setting, so the IdP goes back to its defaults. This also removes every service provider's overrides.</p>
+        <button type="submit" name="reset" value="1" class="pure-button confirm-reset">Reset all settings</button>
+    </form>
+{% endblock %}
+
+{% block postload %}
+    <script src="{{ asset('js/admin_settings.js', 'totara') }}"></script>
+{% endblock %}

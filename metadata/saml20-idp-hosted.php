@@ -6,87 +6,14 @@
  * See: https://simplesamlphp.org/docs/stable/simplesamlphp-reference-idp-hosted
  */
 
-
-$extra = [];
-if (file_exists('/var/www/custom-saml20-idp-hosted.php')) {
-    $extra = include('/var/www/custom-saml20-idp-hosted.php');
-    if (!is_array($extra)) {
-        $extra = [];
-    }
-}
+use SimpleSAML\Module\totara\Settings;
 
 /*
- * Signing keys, picked with the CERTIFICATES environment variable. Paths are relative to the cert
- * directory. Values from custom-saml20-idp-hosted.php still win over these.
+ * Certificates, signing, encryption and the rest picked on the admin settings page, see
+ * modules/totara/src/Settings.php. Values from custom-saml20-idp-hosted.php still win over these.
  */
-$certificates_mode = getenv('CERTIFICATES') ?: 'default';
-$certificates = match ($certificates_mode) {
-    'default' => [
-        'privatekey' => 'server.pem',
-        'certificate' => 'server.crt',
-    ],
-    // Mid-rollover: the metadata lists new_server.crt first and server.crt second, and the IdP
-    // signs with server.crt. An SP that only checks the first certificate will reject it.
-    'rollover' => [
-        'privatekey' => 'server.pem',
-        'certificate' => 'server.crt',
-        'new_privatekey' => 'new_server.pem',
-        'new_certificate' => 'new_server.crt',
-    ],
-    'new' => [
-        'privatekey' => 'new_server.pem',
-        'certificate' => 'new_server.crt',
-    ],
-    'expired' => [
-        'privatekey' => 'expired_server.pem',
-        'certificate' => 'expired_server.crt',
-    ],
-    default => throw new \Exception(
-        "Unknown CERTIFICATES value '{$certificates_mode}'. Use default, rollover, new or expired."
-    ),
-};
-
-/*
- * Assertion encryption, picked with the ENCRYPTION environment variable. A service provider's metadata can still turn
- * it on or off for that provider, and custom-saml20-idp-hosted.php still wins over this.
- */
-$encryption_mode = getenv('ENCRYPTION') ?: 'off';
-$encryption = match ($encryption_mode) {
-    'on' => ['assertion.encryption' => true],
-    'off' => ['assertion.encryption' => false],
-    default => throw new \Exception("Unknown ENCRYPTION value '{$encryption_mode}'. Use on or off."),
-};
-
-/*
- * Checking the signatures on messages from service providers, picked with the SIGNATURE_VALIDATION environment variable.
- * custom-saml20-idp-hosted.php still wins over this.
- *
- * off: logout messages are never checked.
- * on: logout messages are checked when they carry a signature. Unsigned ones are still accepted.
- * required: logout messages must be signed, and the signature must be valid.
- *
- * AuthnRequests follow AuthnRequestsSigned in the service provider's metadata in every mode, because SimpleSAMLphp turns
- * it into validate.authnrequest on the service provider and that wins over these values. validate.authnrequest here only
- * matters for a service provider whose metadata leaves the attribute out.
- */
-$signature_validation_mode = getenv('SIGNATURE_VALIDATION') ?: 'off';
-$signature_validation = match ($signature_validation_mode) {
-    'off' => [
-        'validate.logout' => false,
-        'redirect.validate' => false,
-    ],
-    'on' => [
-        'redirect.validate' => false,
-    ],
-    'required' => [
-        'validate.logout' => true,
-        'validate.authnrequest' => true,
-        'redirect.validate' => true,
-    ],
-    default => throw new \Exception(
-        "Unknown SIGNATURE_VALIDATION value '{$signature_validation_mode}'. Use off, on or required."
-    ),
-};
+$settings = Settings::idp_metadata();
+$extra = Settings::custom();
 
 $metadata['urn:x-simplesaml:idp-' . getenv('LISTEN_PORT')] = array_merge([
     /*
@@ -145,4 +72,4 @@ $metadata['urn:x-simplesaml:idp-' . getenv('LISTEN_PORT')] = array_merge([
         ],
     ],
     */
-], $certificates, $encryption, $signature_validation, $extra);
+], $settings, $extra);

@@ -2,6 +2,10 @@
 {% set frontpage_section = 'tmanage_metadata' %}
 {% extends "base.twig" %}
 
+{% block postload %}
+    <script src="{{ asset('js/manage_metadata.js', 'totara') }}"></script>
+{% endblock %}
+
 {% block content %}
     {%- include "@totara/x_menu.twig" %}
 
@@ -13,7 +17,7 @@
         <h3>{{ sp.url }}</h3>
         <p>
             [
-                <a href="{{ sp.delete }}" onclick="return confirm('This will remove this entry completely. Are you sure?')">Delete</a>
+                <a href="{{ sp.delete }}" class="confirm-delete">Delete</a>
                 |
                 <a href="{{ sp.refresh }}">Refresh</a> ({{ sp.time }})
             ]
@@ -24,6 +28,7 @@
             <li>
                 <strong>{{ entity.name }}</strong><br>
                 <small>
+                    <a href="{{ entity.settings }}">Settings</a>{% if entity.override_count %} ({{ entity.override_count }} override{{ entity.override_count > 1 ? 's' }}){% endif %} |
                     <a href="{{ entity.manage }}">View Metadata</a> |
                     <a href="{{ entity.idp_login }}">IdP Login</a>
                 </small><br>

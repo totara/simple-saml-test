@@ -16,8 +16,20 @@ totara-metadata-delete:
         _controller: 'SimpleSAML\Module\totara\Controller\ManageMetadata::delete'
     }
 
-totara-settings:
+totara-service-provider:
+    path:       /sp
+    defaults:   {
+        _controller: 'SimpleSAML\Module\totara\Controller\ServiceProvider::main'
+    }
+
+totara-admin-settings:
+    path:       /settings
+    defaults:   {
+        _controller: 'SimpleSAML\Module\totara\Controller\AdminSettings::main'
+    }
+
+totara-status:
     path:       /
     defaults:   {
-        _controller: 'SimpleSAML\Module\totara\Controller\Settings::main'
+        _controller: 'SimpleSAML\Module\totara\Controller\Status::main'
     }

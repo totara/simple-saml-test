@@ -171,7 +171,8 @@ $config = [
 
 
     'example-userpass' => array_merge([
-        'exampleauth:UserPass',
+        // exampleauth:UserPass that also records how the AuthnRequest was signed.
+        'totara:UserPass',
 
         // Give the user an option to save their username for future login attempts
         // And when enabled, what should the default be, to save the username or not

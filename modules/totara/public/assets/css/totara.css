@@ -1,0 +1,15 @@
+#footer, #header {
+    background: linear-gradient(141deg, #3D2C8D 0%, #7B3FA0 50%, #C2416B 100%); /* because */
+}
+#header a, #footer a {
+    color: #fff;
+    text-decoration: none;
+}
+
+.totara-setting-help {
+    margin-top: 0.2em;
+    margin-bottom: 0.8em;
+}
+.totara-reset {
+    margin-top: 2em;
+}

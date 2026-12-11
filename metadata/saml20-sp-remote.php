@@ -7,6 +7,7 @@
  */
 
 use SimpleSAML\Module\totara\Metadata\Manager;
+use SimpleSAML\Module\totara\Settings;
 use SimpleSAML\Utils\Arrays;
 
 $manager = Manager::make();
@@ -34,9 +35,12 @@ foreach ($manager->get_sp_list() as $key => $sp_instance) {
             unset($data['entityDescriptor']);
         }
 
-        $data['name']['en'] .= ' - ' . $entity_id;
+        // Metadata without a display name has no 'name' key at all.
+        $data['name']['en'] = isset($data['name']['en']) ? $data['name']['en'] . ' - ' . $entity_id : $entity_id;
         $entities[$entity_id] = [
-            'saml20-sp-remote' => $data,
+            // Settings from the admin settings page and this service provider's page. SimpleSAMLphp reads these from the
+            // service provider before the IdP, so they go here. See Settings::sp_metadata().
+            'saml20-sp-remote' => array_merge($data, Settings::sp_metadata($entity_id)),
         ];
     }
 
