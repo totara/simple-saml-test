@@ -32,10 +32,16 @@ class Status {
         $entity_id = $handler->getMetaDataCurrentEntityID('saml20-idp-hosted');
         $idp = $handler->getMetaDataConfig($entity_id, 'saml20-idp-hosted');
 
+        $sp_overrides = [];
+        foreach (array_keys(Settings::sp_all()) as $sp_entity_id) {
+            $sp_overrides[$sp_entity_id] = Settings::describe_overrides($sp_entity_id);
+        }
+
         $t = new Template($this->config, 'totara:status.twig');
         $t->data = [
             'pageid' => 'totara_status',
             'settings' => Settings::describe(),
+            'sp_overrides' => $sp_overrides,
             'encryption' => $idp->getOptionalBoolean('assertion.encryption', false),
             'key_transport' => Settings::effective_key_transport(),
             'old_env_vars' => Settings::old_env_vars(),

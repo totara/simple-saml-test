@@ -132,14 +132,20 @@ Once created, include it as a volume, such as:
 ## IdP Settings
 
 Log in as admin and open **IdP Settings** from the admin menu (`/module.php/totara/settings`). Every setting below is
-picked there, and applies to every service provider from the next request.
+picked there, and applies to every service provider from the next request. Most of them can also be overridden for one
+service provider, see [Per Service Provider Settings](#per-service-provider-settings).
 
 Settings are saved to `idp-settings.json` in `/var/www/metadata_storage`, next to the service provider list, so they
 last as long as that volume. Only values that differ from the default are saved. **Reset all settings** at the bottom
-of the page removes them, and so does removing the volume.
+of the page removes them, along with every service provider's overrides, and so does removing the volume.
 
-[`custom-saml20-idp-hosted.php`](#custom-idp-configuration) still wins over the page. When it sets a key that a setting
-controls, the page says so next to that setting.
+Precedence, highest first:
+
++ [`custom-saml20-idp-hosted.php`](#custom-idp-configuration). When it sets a key that a setting controls, the page
+  says so next to that setting.
++ The service provider's own override.
++ The global setting.
++ The default.
 
 ### Certificates
 
@@ -346,17 +352,40 @@ from its metadata:
   shows that signing works, which is what Totara's "Sign metadata" setting needs testing for.
 + the signature algorithm of the last AuthnRequest from it, or that it was unsigned
 
+Below that is the form for its own settings, see [Per Service Provider Settings](#per-service-provider-settings).
+
 The metadata signature is checked when the metadata is fetched, because the IdP does not keep the raw XML. A service
 provider added before this was in place shows "Unknown" until you refresh it.
 
 The `example-userpass` auth source is `totara:UserPass`, which is `exampleauth:UserPass` plus a step that records the
 AuthnRequest's signature algorithm. [Custom Users](#custom-users) work the same as before.
 
+### Per Service Provider Settings
+
+Each Totara IdP configuration is its own service provider here, so this is how to test several of them with different
+settings at once. The [service provider page](#service-provider-page) has a form with every setting a service provider
+can override. Each one starts as **Use global**, which follows the global setting as it changes. Pick a value to
+override it for that service provider only. For the assertion lifetime, leave the box blank to use the global value.
+
+These can be overridden: what is signed, signature algorithm (including Match), logout signature checks, assertion
+encryption, key transport, block cipher, NameID format, NameID encryption, attribute NameFormat and assertion lifetime.
+
+These are global only, because SimpleSAMLphp only reads them from the IdP: certificates, what to do with a service
+provider without an encryption certificate, and the `WantAuthnRequestsSigned` the IdP publishes, which follows the
+global logout signature check setting.
+
+A service provider's logout signature check never changes how its AuthnRequests are checked. Those always follow the
+`AuthnRequestsSigned` in its own metadata.
+
+Manage Service Providers shows how many overrides each service provider has, and the status page lists them. **Use the
+global settings for everything** on the service provider page removes its overrides, and so does deleting it.
+
 ### Status Page
 
-The front page (`/module.php/totara/`) shows what the IdP will send right now: every setting and where it came from
-(`saved`, `custom-saml20-idp-hosted.php`, or nothing for the default), the key transport that will go on the wire, the
-entity ID, the number of service providers, and whether you are logged in at the IdP.
+The front page (`/module.php/totara/`) shows what the IdP will send right now: every global setting and where it came
+from (`saved`, `custom-saml20-idp-hosted.php`, or nothing for the default), each service provider's overrides, the key
+transport that will go on the wire, the entity ID, the number of service providers, and whether you are logged in at
+the IdP.
 
 It has links to the settings page, Manage Service Providers, admin, the IdP metadata and IdP logout. It needs no login,
 and changes nothing.

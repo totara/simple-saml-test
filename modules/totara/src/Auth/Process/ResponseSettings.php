@@ -40,6 +40,11 @@ class ResponseSettings extends ProcessingFilter
         // Already logged in at the IdP: this runs in the SSO request itself.
         RequestSignature::record($state);
 
+        // The response is built in this same request, after this filter. The
+        // key transport hook reads this to use the service provider's
+        // overrides.
+        Settings::for_sp($state['SPMetadata']['entityid'] ?? null);
+
         $this->nameid($state);
         $this->signature_algorithm($state);
     }
@@ -49,7 +54,7 @@ class ResponseSettings extends ProcessingFilter
      * @return void
      */
     protected function nameid(array &$state): void {
-        $forced = Settings::nameid_format();
+        $forced = Settings::nameid_format($state['SPMetadata']['entityid'] ?? null);
         if ($forced !== null) {
             $this->generate($forced, $state);
             // A user without the attribute gets no value, and SimpleSAMLphp
@@ -74,20 +79,21 @@ class ResponseSettings extends ProcessingFilter
      * @return void
      */
     protected function signature_algorithm(array &$state): void {
-        if (Settings::value('signature_algorithm') !== 'match' || isset(Settings::custom()['signature.algorithm'])) {
+        $entity_id = $state['SPMetadata']['entityid'] ?? null;
+        if (Settings::value('signature_algorithm', $entity_id) !== 'match' || isset(Settings::custom()['signature.algorithm'])) {
             return;
         }
 
         $algorithm = $state[RequestSignature::STATE_KEY] ?? null;
-        if ($algorithm === null && isset($state['SPMetadata']['entityid'])) {
-            $sp = Manager::make()->find_entity($state['SPMetadata']['entityid']);
+        if ($algorithm === null && $entity_id !== null) {
+            $sp = Manager::make()->find_entity($entity_id);
             $algorithm = $sp['entity']['signature']['algorithm'] ?? null;
         }
-        if (is_string($algorithm)) {
-            // sendResponse() reads the service provider's config from the
-            // state, and its signature.algorithm wins over the IdP's.
-            $state['SPMetadata']['signature.algorithm'] = $algorithm;
-        }
+        // sendResponse() reads the service provider's config from the state,
+        // and its signature.algorithm wins over the IdP's. Set rsa-sha256
+        // when there is nothing to match, so a fixed global value does not
+        // apply to a service provider set to match.
+        $state['SPMetadata']['signature.algorithm'] = is_string($algorithm) ? $algorithm : 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256';
     }
 
     /**

@@ -8,7 +8,8 @@
     <h2>{{ '{totara:settings:page_title}'|trans }}</h2>
     <p>
         Saved in the metadata storage volume next to the service provider list, so they last until that volume is
-        removed or you reset them here. They apply to every service provider from the next request.
+        removed or you reset them here. They apply to every service provider from the next request, except where a
+        service provider overrides them on its own page, linked from Manage Service Providers.
         <a href="{{ status_url }}">See what the IdP sends now</a>.
     </p>
 
@@ -73,7 +74,7 @@
 
     <form method="post" class="pure-form totara-reset">
         <h3>Reset</h3>
-        <p>Remove every saved setting, so the IdP goes back to its defaults.</p>
+        <p>Remove every saved setting, so the IdP goes back to its defaults. This also removes every service provider's overrides.</p>
         <button type="submit" name="reset" value="1" class="pure-button confirm-reset">Reset all settings</button>
     </form>
 {% endblock %}

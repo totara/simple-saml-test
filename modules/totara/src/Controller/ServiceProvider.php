@@ -9,12 +9,14 @@ use SimpleSAML\Module;
 use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\totara\Metadata\Manager;
 use SimpleSAML\Module\totara\RequestSignature;
+use SimpleSAML\Module\totara\Settings;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Admin page for one service provider: what the IdP read from its metadata.
+ * Admin page for one service provider: what the IdP read from its metadata,
+ * and its overrides of the global settings.
  */
 class ServiceProvider {
     /** @var Configuration */
@@ -45,6 +47,18 @@ class ServiceProvider {
             throw new NotFound('No service provider with entity ID ' . $entity_id);
         }
 
+        $errors = [];
+        if ($request->isMethod('post')) {
+            if ($request->request->has('reset')) {
+                Settings::reset_sp($entity_id);
+                $this->redirect($entity_id, 'reset');
+            }
+            $errors = Settings::save_sp($entity_id, $request->request->all());
+            if (!$errors) {
+                $this->redirect($entity_id, 'saved');
+            }
+        }
+
         $t = new Template($this->config, 'totara:service_provider.twig');
         $t->data = [
             'pageid' => 'totara_service_provider',
@@ -55,6 +69,13 @@ class ServiceProvider {
             'read' => $this->read($sp['metadata']),
             'signature' => $this->signature($sp['entity']['signature'] ?? null),
             'observed' => $this->observed(RequestSignature::observed()[$entity_id] ?? null),
+            'settings' => Settings::describe_sp($entity_id),
+            'override_count' => count(Settings::sp_saved($entity_id)),
+            'key_transport' => Settings::effective_key_transport($entity_id),
+            'errors' => $errors,
+            'posted' => $errors ? $request->request->all() : [],
+            'result' => (string) $request->query->get('result', ''),
+            'global_settings_url' => Module::getModuleURL('totara/settings'),
             'refresh_url' => Module::getModuleURL('totara/metadata/refresh/' . $sp['key']),
             'view_url' => Module::getModuleURL('admin/federation/show', ['entityid' => $entity_id, 'set' => 'saml20-sp-remote']),
             'idp_login' => Module::getModuleURL('saml/idp/singleSignOnService', ['spentityid' => $entity_id]),
@@ -63,6 +84,18 @@ class ServiceProvider {
 
         $this->menu->addOption('logout', (new Utils\Auth())->getAdminLogoutURL(), Translate::noop('Log out'));
         return $this->menu->insert($t);
+    }
+
+    /**
+     * Back to the page with a GET, so a reload does not post again.
+     *
+     * @param string $entity_id
+     * @param string $result
+     * @return never
+     */
+    protected function redirect(string $entity_id, string $result): never {
+        (new Utils\HTTP())->redirectTrustedURL(Module::getModuleURL('totara/sp', ['entity' => $entity_id, 'result' => $result]));
+        exit;
     }
 
     /**

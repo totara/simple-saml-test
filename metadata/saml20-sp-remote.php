@@ -12,10 +12,6 @@ use SimpleSAML\Utils\Arrays;
 
 $manager = Manager::make();
 
-// Signing and assertion settings from the admin settings page. SimpleSAMLphp reads these from the service provider
-// before the IdP, so they go on every service provider. See Settings::sp_metadata().
-$settings = Settings::sp_metadata();
-
 $metadata = [];
 foreach ($manager->get_sp_list() as $key => $sp_instance) {
     if (empty($sp_instance['fetched'])) {
@@ -42,7 +38,9 @@ foreach ($manager->get_sp_list() as $key => $sp_instance) {
         // Metadata without a display name has no 'name' key at all.
         $data['name']['en'] = isset($data['name']['en']) ? $data['name']['en'] . ' - ' . $entity_id : $entity_id;
         $entities[$entity_id] = [
-            'saml20-sp-remote' => array_merge($data, $settings),
+            // Settings from the admin settings page and this service provider's page. SimpleSAMLphp reads these from the
+            // service provider before the IdP, so they go here. See Settings::sp_metadata().
+            'saml20-sp-remote' => array_merge($data, Settings::sp_metadata($entity_id)),
         ];
     }
 

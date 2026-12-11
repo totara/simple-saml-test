@@ -3,11 +3,14 @@
 namespace SimpleSAML\Module\totara;
 
 /**
- * IdP settings picked on the admin settings page.
+ * IdP settings picked on the admin settings page, and per service provider
+ * overrides picked on each service provider's page.
  *
  * Saved as JSON next to the service provider list in the metadata storage
- * directory, so they last as long as that volume. Only values that differ from
- * the default are saved.
+ * directory, so they last as long as that volume:
+ * {"global": {key: value}, "sp": {entity ID: {key: value}}}. Global values
+ * equal to the default are not saved. A per service provider value is saved
+ * whatever it is, and "global" removes it.
  *
  * Read on every request by metadata/saml20-idp-hosted.php and
  * metadata/saml20-sp-remote.php, by the totara:ResponseSettings authproc filter and
@@ -30,8 +33,20 @@ class Settings
         'unspecified' => 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
     ];
 
-    protected static ?array $saved = null;
+    /** Settings a service provider can override. The rest only exist once for the IdP. */
+    public const PER_SP = [
+        'signing', 'signature_algorithm', 'signature_validation', 'encryption', 'key_transport', 'key_transport_block',
+        'nameid_format', 'nameid_encryption', 'attribute_name_format', 'assertion_lifetime',
+    ];
+
+    /** Option for "no override" on a service provider's page. */
+    public const USE_GLOBAL = 'global';
+
+    protected static ?array $store = null;
     protected static ?array $custom = null;
+
+    /** The service provider the response being built is for, see for_sp(). */
+    protected static ?string $current_sp = null;
 
     /**
      * Every setting, in page order.
@@ -182,27 +197,66 @@ class Settings
     }
 
     /**
-     * @return array Saved values, defaults left out.
+     * @return array global => key => value, sp => entity ID => key => value
      */
-    public static function saved(): array {
-        if (self::$saved === null) {
+    protected static function store(): array {
+        if (self::$store === null) {
             $path = self::path();
             $data = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
-            self::$saved = [];
-            foreach (is_array($data) ? $data : [] as $key => $value) {
+            $data = is_array($data) ? $data : [];
+            // The first version of the file held only the global values.
+            if (!isset($data['global']) && !isset($data['sp'])) {
+                $data = ['global' => $data, 'sp' => []];
+            }
+
+            self::$store = ['global' => [], 'sp' => []];
+            foreach (is_array($data['global'] ?? null) ? $data['global'] : [] as $key => $value) {
                 if (self::valid($key, $value)) {
-                    self::$saved[$key] = $value;
+                    self::$store['global'][$key] = $value;
+                }
+            }
+            foreach (is_array($data['sp'] ?? null) ? $data['sp'] : [] as $entity_id => $values) {
+                foreach (is_array($values) ? $values : [] as $key => $value) {
+                    if (in_array($key, self::PER_SP, true) && self::valid($key, $value)) {
+                        self::$store['sp'][$entity_id][$key] = $value;
+                    }
                 }
             }
         }
-        return self::$saved;
+        return self::$store;
+    }
+
+    /**
+     * @return array Saved global values, defaults left out.
+     */
+    public static function saved(): array {
+        return self::store()['global'];
+    }
+
+    /**
+     * @param string $entity_id
+     * @return array The service provider's overrides.
+     */
+    public static function sp_saved(string $entity_id): array {
+        return self::store()['sp'][$entity_id] ?? [];
+    }
+
+    /**
+     * @return array entity ID => overrides, for every service provider that has some.
+     */
+    public static function sp_all(): array {
+        return self::store()['sp'];
     }
 
     /**
      * @param string $key
-     * @return string|int The saved value, or the default.
+     * @param string|null $entity_id A service provider whose override wins, if it has one.
+     * @return string|int The value in effect.
      */
-    public static function value(string $key): string|int {
+    public static function value(string $key, ?string $entity_id = null): string|int {
+        if ($entity_id !== null && isset(self::sp_saved($entity_id)[$key])) {
+            return self::sp_saved($entity_id)[$key];
+        }
         return self::saved()[$key] ?? self::definitions()[$key]['default'];
     }
 
@@ -218,52 +272,140 @@ class Settings
     }
 
     /**
-     * Save every setting from a posted form. A value equal to the default is
-     * removed rather than saved.
+     * Turn a posted value into a setting value.
+     *
+     * @param string $key
+     * @param mixed $posted
+     * @return array [value, error]. value is null for "nothing posted" or the default of a blank number.
+     */
+    protected static function parse(string $key, mixed $posted): array {
+        $definition = self::definitions()[$key];
+        $value = trim((string) $posted);
+        if ($definition['options'] === null) {
+            if ($value === '') {
+                return [null, null];
+            }
+            if (ctype_digit($value)) {
+                $value = (int) $value;
+            }
+        }
+        if (!self::valid($key, $value)) {
+            return [null, $definition['options'] === null ? 'Must be a whole number of seconds above 0.' : 'Unknown value.'];
+        }
+        return [$value, null];
+    }
+
+    /**
+     * Save every global setting from a posted form. A value equal to the
+     * default is removed rather than saved. Nothing is saved if any value is
+     * wrong.
      *
      * @param array $input key => posted string
-     * @return array key => error message for values that were not saved
+     * @return array key => error message
      */
     public static function save(array $input): array {
         $errors = [];
-        $saved = self::saved();
+        $store = self::store();
         foreach (self::definitions() as $key => $definition) {
             if (!array_key_exists($key, $input)) {
                 continue;
             }
-            $value = trim((string) $input[$key]);
-            if ($definition['options'] === null) {
-                if ($value === '') {
-                    $value = $definition['default'];
-                } elseif (ctype_digit($value)) {
-                    $value = (int) $value;
-                }
-            }
-            if (!self::valid($key, $value)) {
-                $errors[$key] = $definition['options'] === null ? 'Must be a whole number of seconds above 0.' : 'Unknown value.';
-                continue;
-            }
-            if ($value === $definition['default']) {
-                unset($saved[$key]);
+            [$value, $error] = self::parse($key, $input[$key]);
+            if ($error !== null) {
+                $errors[$key] = $error;
+            } elseif ($value === null || $value === $definition['default']) {
+                unset($store['global'][$key]);
             } else {
-                $saved[$key] = $value;
+                $store['global'][$key] = $value;
             }
         }
-        self::write($saved);
+        if (!$errors) {
+            self::write($store);
+        }
         return $errors;
     }
 
-    /** Remove every saved setting. */
-    public static function reset(): void {
-        self::write([]);
+    /**
+     * Save a service provider's overrides from a posted form. "global", or a
+     * blank number, removes the override. Nothing is saved if any value is
+     * wrong.
+     *
+     * @param string $entity_id
+     * @param array $input key => posted string
+     * @return array key => error message
+     */
+    public static function save_sp(string $entity_id, array $input): array {
+        $errors = [];
+        $store = self::store();
+        foreach (self::PER_SP as $key) {
+            if (!array_key_exists($key, $input)) {
+                continue;
+            }
+            if ($input[$key] === self::USE_GLOBAL) {
+                unset($store['sp'][$entity_id][$key]);
+                continue;
+            }
+            [$value, $error] = self::parse($key, $input[$key]);
+            if ($error !== null) {
+                $errors[$key] = $error;
+            } elseif ($value === null) {
+                unset($store['sp'][$entity_id][$key]);
+            } else {
+                $store['sp'][$entity_id][$key] = $value;
+            }
+        }
+        if (empty($store['sp'][$entity_id])) {
+            unset($store['sp'][$entity_id]);
+        }
+        if (!$errors) {
+            self::write($store);
+        }
+        return $errors;
     }
 
-    protected static function write(array $saved): void {
+    /** Remove every saved setting, global and per service provider. */
+    public static function reset(): void {
+        self::write(['global' => [], 'sp' => []]);
+    }
+
+    /**
+     * Remove a service provider's overrides, when it is reset or deleted.
+     *
+     * @param string $entity_id
+     * @return void
+     */
+    public static function reset_sp(string $entity_id): void {
+        $store = self::store();
+        if (isset($store['sp'][$entity_id])) {
+            unset($store['sp'][$entity_id]);
+            self::write($store);
+        }
+    }
+
+    protected static function write(array $store): void {
         $path = self::path();
         $tmp = $path . '.' . bin2hex(random_bytes(4));
-        file_put_contents($tmp, json_encode($saved, JSON_PRETTY_PRINT));
+        // An empty "sp" must stay an object in JSON.
+        file_put_contents($tmp, json_encode(['global' => (object) $store['global'], 'sp' => (object) $store['sp']], JSON_PRETTY_PRINT));
         rename($tmp, $path);
-        self::$saved = $saved;
+        self::$store = $store;
+    }
+
+    /**
+     * Note which service provider the response being built in this request is
+     * for, so the key transport hook, which only gets the service provider's
+     * public key, can use its overrides. Set by totara:ResponseSettings, which
+     * runs in the same request as the response is built.
+     *
+     * @param string|null $entity_id
+     * @return void
+     */
+    public static function for_sp(?string $entity_id): void {
+        self::$current_sp = $entity_id;
+    }
+
+    public static function current_sp(): ?string {
+        return self::$current_sp;
     }
 
     /**
@@ -278,13 +420,14 @@ class Settings
     }
 
     /**
-     * IdP metadata keys for a setting's current value.
+     * Metadata keys for a setting's value.
      *
      * @param string $key
+     * @param string|null $entity_id Use this service provider's override, if it has one.
      * @return array
      */
-    public static function metadata(string $key): array {
-        $value = self::value($key);
+    public static function metadata(string $key, ?string $entity_id = null): array {
+        $value = self::value($key, $entity_id);
         return match ($key) {
             'certificates' => match ($value) {
                 'default' => ['privatekey' => 'server.pem', 'certificate' => 'server.crt'],
@@ -347,35 +490,51 @@ class Settings
         foreach (array_keys(self::definitions()) as $key) {
             $metadata = array_merge($metadata, self::metadata($key));
         }
+        // validate.logout goes on every service provider instead, see
+        // sp_metadata(). Left on the IdP, an "off" here would win over a
+        // service provider set to "on", which leaves it unset.
+        unset($metadata['validate.logout']);
         return $metadata;
     }
 
     /**
-     * Keys for every service provider in saml20-sp-remote.php.
+     * Keys for a service provider's entry in saml20-sp-remote.php.
      *
      * For these SimpleSAMLphp reads the service provider's metadata before the
      * IdP's, and the parsed metadata can carry saml20.sign.assertion (from
-     * WantAssertionsSigned), so setting them on the IdP alone is not enough.
-     * Only saved settings are applied, and a key set in
-     * custom-saml20-idp-hosted.php is left to that file.
+     * WantAssertionsSigned), so setting them on the IdP alone is not enough,
+     * and per service provider overrides have to go here anyway. A setting is
+     * applied when it is saved globally or overridden for this service
+     * provider. A key set in custom-saml20-idp-hosted.php is left to that
+     * file.
      *
+     * @param string $entity_id
      * @return array
      */
-    public static function sp_metadata(): array {
+    public static function sp_metadata(string $entity_id): array {
         $metadata = [];
-        foreach (['signing', 'signature_algorithm', 'nameid_encryption', 'attribute_name_format', 'assertion_lifetime'] as $key) {
-            if (isset(self::saved()[$key])) {
-                $metadata = array_merge($metadata, self::metadata($key));
+        $overrides = self::sp_saved($entity_id);
+        foreach (['signing', 'signature_algorithm', 'encryption', 'nameid_encryption', 'attribute_name_format', 'assertion_lifetime'] as $key) {
+            if (isset(self::saved()[$key]) || isset($overrides[$key])) {
+                $metadata = array_merge($metadata, self::metadata($key, $entity_id));
             }
         }
+
+        // Always, see idp_metadata(). validate.authnrequest stays with the
+        // IdP, so AuthnRequestsSigned in the service provider's own metadata
+        // keeps deciding AuthnRequests.
+        $validation = self::metadata('signature_validation', $entity_id);
+        unset($validation['validate.authnrequest']);
+        $metadata = array_merge($metadata, $validation);
+
         return array_diff_key($metadata, self::custom());
     }
 
     /**
      * @return string|null The NameID format URI to force, or null to leave it to the request and metadata.
      */
-    public static function nameid_format(): ?string {
-        return self::NAMEID_FORMATS[self::value('nameid_format')] ?? null;
+    public static function nameid_format(?string $entity_id = null): ?string {
+        return self::NAMEID_FORMATS[self::value('nameid_format', $entity_id)] ?? null;
     }
 
     /**
@@ -383,8 +542,8 @@ class Settings
      *
      * @return array mode, block, and digest and mgf for rsa-oaep
      */
-    public static function key_transport(): array {
-        $config = match (self::value('key_transport')) {
+    public static function key_transport(?string $entity_id = null): array {
+        $config = match (self::value('key_transport', $entity_id)) {
             'stock' => ['mode' => 'stock'],
             'rsa-oaep-sha256-sha256' => ['mode' => 'rsa-oaep', 'digest' => 'sha256', 'mgf' => 'sha256'],
             'rsa-oaep-sha256-sha1' => ['mode' => 'rsa-oaep', 'digest' => 'sha256', 'mgf' => 'sha1'],
@@ -392,7 +551,7 @@ class Settings
             'rsa-oaep-sha512-sha512' => ['mode' => 'rsa-oaep', 'digest' => 'sha512', 'mgf' => 'sha512'],
             'rsa-1_5' => ['mode' => 'rsa-1_5'],
         };
-        $config['block'] = self::value('key_transport_block');
+        $config['block'] = self::value('key_transport_block', $entity_id);
         return $config;
     }
 
@@ -402,9 +561,12 @@ class Settings
      *
      * @return array mode, block, digest, mgf and source (default, saved or file)
      */
-    public static function effective_key_transport(): array {
+    public static function effective_key_transport(?string $entity_id = null): array {
         require_once '/var/www/html/vendor/simplesamlphp/saml2-legacy/src/SAML2/totara-key-transport.php';
+        $previous = self::$current_sp;
+        self::$current_sp = $entity_id;
         $config = totara_key_transport_config();
+        self::$current_sp = $previous;
         return match ($config['mode']) {
             // Fixed by SimpleSAMLphp, whatever the config says.
             'stock' => ['mode' => 'stock (xmlenc#rsa-oaep-mgf1p)', 'block' => 'aes128-cbc', 'digest' => 'sha1', 'mgf' => 'sha1', 'source' => $config['source']],
@@ -421,7 +583,7 @@ class Settings
      * @param string $key
      * @return array
      */
-    public static function overridden_by_custom(string $key): array {
+    public static function overridden_by_custom(string $key, ?string $entity_id = null): array {
         $custom = self::custom();
         if (in_array($key, ['key_transport', 'key_transport_block'], true)) {
             return isset($custom['key_transport']) ? ['key_transport'] : [];
@@ -431,7 +593,7 @@ class Settings
             // advertises, the filter still decides what is sent.
             return [];
         }
-        return array_keys(array_intersect_key(self::metadata($key), $custom));
+        return array_keys(array_intersect_key(self::metadata($key, $entity_id), $custom));
     }
 
     /**
@@ -473,6 +635,46 @@ class Settings
             ];
         }
         return $groups;
+    }
+
+    /**
+     * The overridable settings for a service provider's page.
+     *
+     * @param string $entity_id
+     * @return array group => key => label, help, value (an option or USE_GLOBAL), options (with USE_GLOBAL first), global_label, overridden
+     */
+    public static function describe_sp(string $entity_id): array {
+        $groups = [];
+        $definitions = self::definitions();
+        $overrides = self::sp_saved($entity_id);
+        foreach (self::PER_SP as $key) {
+            $definition = $definitions[$key];
+            $global = self::value($key);
+            $global_label = $definition['options'] === null ? (string) $global : $definition['options'][$global];
+            $groups[$definition['group']][$key] = [
+                'label' => $definition['label'],
+                'help' => $definition['help'],
+                'value' => $overrides[$key] ?? self::USE_GLOBAL,
+                'options' => $definition['options'] === null ? null : [self::USE_GLOBAL => 'Use global (' . $global_label . ')'] + $definition['options'],
+                'global_label' => $global_label,
+                'overridden' => self::overridden_by_custom($key, $entity_id),
+            ];
+        }
+        return $groups;
+    }
+
+    /**
+     * @param string $entity_id
+     * @return array label => value label, for the overrides a service provider has.
+     */
+    public static function describe_overrides(string $entity_id): array {
+        $definitions = self::definitions();
+        $described = [];
+        foreach (self::sp_saved($entity_id) as $key => $value) {
+            $options = $definitions[$key]['options'];
+            $described[$definitions[$key]['label']] = $options === null ? (string) $value : $options[$value];
+        }
+        return $described;
     }
 
     /**

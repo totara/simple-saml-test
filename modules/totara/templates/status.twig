@@ -44,4 +44,16 @@
         {% endif %}
     </table>
     {% endfor %}
+
+    {% if sp_overrides %}
+    <h3>Service provider overrides</h3>
+    <table class="attributes pure-table pure-table-striped">
+        {% for entity_id, overrides in sp_overrides %}
+        <tr>
+            <th><code>{{ entity_id }}</code></th>
+            <td>{% for label, value in overrides %}{{ label }}: {{ value }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
 {% endblock %}

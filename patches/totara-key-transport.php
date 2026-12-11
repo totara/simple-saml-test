@@ -28,13 +28,19 @@ function totara_key_transport_config(): array {
     $config = $defaults;
     $config['source'] = 'default';
 
-    // The key transport picked on the admin settings page. The module class is
-    // only there when SimpleSAMLphp's autoloader is, so a bare CLI script skips
+    // The key transport picked on the admin settings page, or on the page of
+    // the service provider this response is for. The module class is only
+    // there when SimpleSAMLphp's autoloader is, so a bare CLI script skips
     // this.
     if (class_exists(\SimpleSAML\Module\totara\Settings::class)) {
-        $saved = \SimpleSAML\Module\totara\Settings::saved();
-        if (isset($saved['key_transport']) || isset($saved['key_transport_block'])) {
-            $config = ['source' => 'saved'] + \SimpleSAML\Module\totara\Settings::key_transport() + $config;
+        $settings = \SimpleSAML\Module\totara\Settings::class;
+        $sp = $settings::current_sp();
+        $overrides = $sp === null ? [] : $settings::sp_saved($sp);
+        $saved = $settings::saved();
+        if (isset($overrides['key_transport']) || isset($overrides['key_transport_block'])) {
+            $config = ['source' => 'service provider'] + $settings::key_transport($sp) + $config;
+        } elseif (isset($saved['key_transport']) || isset($saved['key_transport_block'])) {
+            $config = ['source' => 'saved'] + $settings::key_transport() + $config;
         }
     }
 

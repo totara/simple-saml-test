@@ -5,6 +5,7 @@ namespace SimpleSAML\Module\totara\Metadata;
 use SimpleSAML\Error\Exception;
 use SimpleSAML\Metadata\SAMLParser;
 use SimpleSAML\Module\totara\RequestSignature;
+use SimpleSAML\Module\totara\Settings;
 use SimpleSAML\Utils;
 
 /**
@@ -282,6 +283,7 @@ class Manager
         foreach ($entry['entities'] as $entity) {
             @unlink($this->get_metadata_file_path($entity['file']));
             RequestSignature::forget($entity['entity_id']);
+            Settings::reset_sp($entity['entity_id']);
         }
 
         unset($this->sp_list[$key]);
