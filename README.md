@@ -11,10 +11,36 @@ We currently embed SimpleSAMLphp version **2.5.5**. If you'd like to test with t
 |---------------|---------------------------------------------------------------------------------|
 | `LISTEN_PORT` | The port used to access the service. Defaults to `8089`.                        |
 | `SITE_TITLE`  | Override the default site title, used when running multiple to tell them apart. |
+| `HOST_FORWARD_PORTS` | Ports to forward to the Docker host, comma separated. See [Totara Sites on .localhost Names](#totara-sites-on-localhost-names). Defaults to `9485` in `docker-compose.yml`, unset otherwise. |
 
 Everything else, such as certificates, signing and encryption, is set on the admin [IdP Settings](#idp-settings) page.
 The `CERTIFICATES`, `ENCRYPTION` and `SIGNATURE_VALIDATION` environment variables are no longer used. The status and
 settings pages warn when one is still set.
+
+## Totara Sites on .localhost Names
+
+The IdP fetches each service provider's metadata itself, so it has to reach the Totara site from inside the container.
+Sites named like `test.totara.localhost` are a problem there: curl, and so PHP, always resolves `*.localhost` to the
+container's own loopback and ignores `/etc/hosts` and `extra_hosts`.
+
+`HOST_FORWARD_PORTS` fixes this. For each port listed, the container forwards `127.0.0.1:<port>` to the same port on the
+Docker host, so `https://test.totara.localhost:9485` reaches the site on the host, with its own host name.
+
+`docker-compose.yml` forwards `9485` by default. To forward other ports, for example Behat sites on port 80:
+
+```shell
+HOST_FORWARD_PORTS=9485,80 docker compose up -d dev
+```
+
+With `docker run`, add the host as well:
+
+```shell
+docker run --rm -p 8089:8089 -e LISTEN_PORT=8089 \
+    --add-host host.docker.internal:host-gateway -e HOST_FORWARD_PORTS=9485 \
+    simple-saml-test:local
+```
+
+A port equal to `LISTEN_PORT` is skipped. The container log lists each port it forwards.
 
 ## Getting Started
 

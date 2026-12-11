@@ -36,6 +36,11 @@ ENV LISTEN_PORT=8089
 # Default expose port
 EXPOSE 8089
 
+# socat forwards HOST_FORWARD_PORTS to the Docker host, see totara-entrypoint.sh.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends socat && \
+    rm -rf /var/lib/apt/lists/*
+
 # Update apache listen ports
 RUN sed -ri -e 's!/var/www/html!/var/www/html/public/!g' /etc/apache2/sites-available/*.conf && \
     sed -ri -e 's!/var/www/!/var/www/html/public/!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf && \
@@ -86,6 +91,11 @@ ENV LISTEN_PORT=8089
 
 # Default expose port
 EXPOSE 8089
+
+# socat forwards HOST_FORWARD_PORTS to the Docker host, see totara-entrypoint.sh.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends socat && \
+    rm -rf /var/lib/apt/lists/*
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 

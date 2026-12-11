@@ -10,6 +10,8 @@ services:
     environment:
       - LISTEN_PORT=8099
       - SITE_HEADER=Dev SAML Image
+      # Totara sites on *.totara.localhost names, see the README.
+      - HOST_FORWARD_PORTS=${HOST_FORWARD_PORTS:-9485}
     volumes:
       - ./metadata/:/var/www/metadata/
       - ./config/:/var/www/config/
@@ -19,10 +21,7 @@ services:
     networks:
       - totara-saml
     extra_hosts:
-      - "totara.local:host-gateway"
-      - "development.totara.local:host-gateway"
-      - "testing.totara.local:host-gateway"
-      - "totara.behat:host-gateway"
+      - "host.docker.internal:host-gateway"
 
   prod:
     build: .
