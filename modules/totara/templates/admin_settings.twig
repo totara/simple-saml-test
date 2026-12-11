@@ -16,13 +16,19 @@
 
     {% if result == 'saved' %}
     <div class="message-box success">Settings saved.</div>
-    {% elseif result == 'saved-certificates' %}
+    {% elseif result == 'saved-metadata' %}
     <div class="message-box warning">
-        Settings saved. The certificates changed, so refresh the <a href="{{ idp_metadata_url }}">IdP metadata</a> in
-        the service provider.
+        Settings saved. The <a href="{{ idp_metadata_url }}">IdP metadata</a> changed
+        ({{ metadata_changed|join(', ') }}), so refresh it in the service provider.
     </div>
     {% elseif result == 'reset' %}
-    <div class="message-box success">All settings are back to their defaults.</div>
+    <div class="message-box {{ metadata_changed ? 'warning' : 'success' }}">
+        All settings are back to their defaults.
+        {% if metadata_changed %}
+        The <a href="{{ idp_metadata_url }}">IdP metadata</a> changed ({{ metadata_changed|join(', ') }}), so refresh it
+        in the service provider.
+        {% endif %}
+    </div>
     {% endif %}
     {% if errors %}
     <div class="message-box error">Nothing was saved. Fix the settings marked below.</div>

@@ -83,7 +83,7 @@ class Settings
             'signature_validation' => [
                 'group' => 'Signing',
                 'label' => 'Check signatures on logout messages',
-                'help' => 'AuthnRequests follow AuthnRequestsSigned in the service provider\'s metadata in every mode.',
+                'help' => 'AuthnRequests follow AuthnRequestsSigned in the service provider\'s metadata in every mode. Required also publishes WantAuthnRequestsSigned="true" in the IdP metadata.',
                 'default' => 'off',
                 'options' => [
                     'off' => 'Off: never checked',
@@ -144,7 +144,7 @@ class Settings
             'nameid_format' => [
                 'group' => 'Assertion',
                 'label' => 'NameID format',
-                'help' => 'Default sends what the AuthnRequest or the service provider\'s metadata asks for, falling back to transient. The others ignore both. persistent is a hash of uid, emailAddress uses email or mail, unspecified uses uid or username.',
+                'help' => 'Default sends what the AuthnRequest or the service provider\'s metadata asks for, falling back to transient. The others ignore both, and are also what the IdP metadata advertises. persistent is a hash of uid, emailAddress uses email or mail, unspecified uses uid or username.',
                 'default' => 'default',
                 'options' => [
                     'default' => 'Default',
@@ -327,6 +327,9 @@ class Settings
                 'unspecified' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified',
             }],
             'assertion_lifetime' => ['assertion.lifetime' => $value],
+            // Only what the IdP metadata advertises. The totara:NameIDFormat
+            // filter decides what is sent.
+            'nameid_format' => isset(self::NAMEID_FORMATS[$value]) ? ['NameIDFormat' => self::NAMEID_FORMATS[$value]] : [],
             default => [],
         };
     }
@@ -422,9 +425,27 @@ class Settings
             return isset($custom['key_transport']) ? ['key_transport'] : [];
         }
         if ($key === 'nameid_format') {
+            // custom-saml20-idp-hosted.php can only change what the metadata
+            // advertises, the filter still decides what is sent.
             return [];
         }
         return array_keys(array_intersect_key(self::metadata($key), $custom));
+    }
+
+    /**
+     * Settings that change the IdP metadata, by what they change there. A
+     * service provider has to refresh the IdP metadata after one changes.
+     *
+     * @return array label => value as published
+     */
+    public static function published(): array {
+        return [
+            'signing certificates' => self::value('certificates'),
+            // SimpleSAMLphp publishes validate.authnrequest, which only
+            // 'required' sets, as WantAuthnRequestsSigned.
+            'WantAuthnRequestsSigned' => self::value('signature_validation') === 'required' ? 'true' : 'false',
+            'NameIDFormat' => self::nameid_format() ?? self::NAMEID_FORMATS['transient'],
+        ];
     }
 
     /**

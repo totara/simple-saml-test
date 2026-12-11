@@ -165,7 +165,8 @@ Pick which keys the IdP uses with **Signing certificates**:
 `rollover` is the state an IdP is in part way through a key rollover. The certificate it signs with is listed second,
 so it catches a service provider that only checks the first signing certificate in the metadata.
 
-After changing it, refresh the IdP metadata in the service provider. The page reminds you when you save.
+After changing it, refresh the IdP metadata in the service provider. The page reminds you when you save a change that
+alters the IdP metadata: this one, Required signature validation and the NameID format.
 
 Keys set in `custom-saml20-idp-hosted.php` override these one by one, for example to point at a certificate of your own
 in a mounted cert directory.
@@ -202,6 +203,9 @@ signature. With `AuthnRequestsSigned="false"` they are not checked at all, even 
 attribute, so for Totara it follows the "Sign authentication requests" setting on the IdP in Totara. Refresh the service
 provider in Manage Service Providers after changing that setting. Only for a service provider whose metadata leaves the
 attribute out does Required also make AuthnRequests need a signature.
+
+Required also publishes `WantAuthnRequestsSigned="true"` in the IdP metadata, and Off and On publish `"false"`. Refresh
+the IdP metadata in the service provider after moving to or from Required.
 
 The IdP checks signatures with the signing certificate in the service provider's metadata, so refresh the service
 provider in Manage Service Providers after it changes its certificate. A bad signature fails with `Unable to validate
@@ -309,7 +313,10 @@ entry is often what surfaces.
 | unspecified | The user's `uid` (or `username`) attribute. |
 
 Anything but Default ignores the AuthnRequest and the service provider's metadata. A user without the attribute gets a
-transient NameID, and the IdP logs a notice. See [Custom Users](#custom-users) for the attributes.
+transient NameID, and the IdP logs a notice.
+
+The IdP metadata advertises the chosen format as its `<md:NameIDFormat>`, and transient for Default. Refresh the IdP
+metadata in the service provider after changing it. See [Custom Users](#custom-users) for the attributes.
 
 ### Assertion
 

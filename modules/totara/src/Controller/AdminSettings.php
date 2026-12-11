@@ -37,14 +37,16 @@ class AdminSettings {
         $errors = [];
         if ($request->isMethod('post')) {
             if ($request->request->has('reset')) {
+                $before = Settings::published();
                 Settings::reset();
-                $this->redirect('reset');
+                $this->redirect('reset', array_keys(array_diff_assoc(Settings::published(), $before)));
             }
 
-            $before = Settings::value('certificates');
+            $before = Settings::published();
             $errors = Settings::save($request->request->all());
             if (!$errors) {
-                $this->redirect(Settings::value('certificates') !== $before ? 'saved-certificates' : 'saved');
+                $changed = array_keys(array_diff_assoc(Settings::published(), $before));
+                $this->redirect($changed ? 'saved-metadata' : 'saved', $changed);
             }
         }
 
@@ -55,6 +57,7 @@ class AdminSettings {
             'errors' => $errors,
             'posted' => $errors ? $request->request->all() : [],
             'result' => (string) $request->query->get('result', ''),
+            'metadata_changed' => array_values(array_intersect(array_keys(Settings::published()), explode(',', (string) $request->query->get('changed', '')))),
             'old_env_vars' => Settings::old_env_vars(),
             'status_url' => Module::getModuleURL('totara/'),
             'metadata_url' => Module::getModuleURL('totara/metadata'),
@@ -69,10 +72,15 @@ class AdminSettings {
      * Back to the page with a GET, so a reload does not post again.
      *
      * @param string $result
+     * @param array $changed What changed in the IdP metadata, see Settings::published().
      * @return never
      */
-    protected function redirect(string $result): never {
-        (new Utils\HTTP())->redirectTrustedURL(Module::getModuleURL('totara/settings', ['result' => $result]));
+    protected function redirect(string $result, array $changed = []): never {
+        $params = ['result' => $result];
+        if ($changed) {
+            $params['changed'] = implode(',', $changed);
+        }
+        (new Utils\HTTP())->redirectTrustedURL(Module::getModuleURL('totara/settings', $params));
         exit;
     }
 }
