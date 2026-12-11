@@ -306,12 +306,13 @@ entry is often what surfaces.
 
 | Value | Sends |
 |-------|-------|
-| Default | The format in the AuthnRequest's NameIDPolicy, then the one in the service provider's metadata, then transient. |
+| Default | The format in the AuthnRequest's NameIDPolicy, then the one in the service provider's metadata, then transient. transient, persistent, emailAddress and unspecified get a value as below. Any other format falls back to transient. |
 | transient | A random ID, new on every login. |
 | persistent | A hash of `uid`, the IdP and the service provider, the same on every login. |
 | emailAddress | The user's `email` (or `mail`) attribute. |
 | unspecified | The user's `uid` (or `username`) attribute. |
 
+Totara sends its "NameID format" setting as the NameIDPolicy, so with Default the IdP follows that setting.
 Anything but Default ignores the AuthnRequest and the service provider's metadata. A user without the attribute gets a
 transient NameID, and the IdP logs a notice.
 

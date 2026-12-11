@@ -915,7 +915,8 @@ $config = [
      * Both Shibboleth and SAML 2.0
      */
     'authproc.idp' => [
-        // Forces the NameID format picked on the admin settings page. Before AttributeMap, see the filter.
+        // Makes a NameID value for the format the IdP will send, or forces the one picked on the admin settings page.
+        // Before AttributeMap, see the filter.
         5 => 'totara:NameIDFormat',
 
         /* Enable the authproc filter below to add URN prefixes to all attributes */

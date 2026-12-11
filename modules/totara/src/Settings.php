@@ -144,7 +144,7 @@ class Settings
             'nameid_format' => [
                 'group' => 'Assertion',
                 'label' => 'NameID format',
-                'help' => 'Default sends what the AuthnRequest or the service provider\'s metadata asks for, falling back to transient. The others ignore both, and are also what the IdP metadata advertises. persistent is a hash of uid, emailAddress uses email or mail, unspecified uses uid or username.',
+                'help' => 'Default sends what the AuthnRequest or the service provider\'s metadata asks for. transient, persistent, emailAddress and unspecified get a value, any other format falls back to transient. The others ignore both, and are also what the IdP metadata advertises. persistent is a hash of uid, emailAddress uses email or mail, unspecified uses uid or username.',
                 'default' => 'default',
                 'options' => [
                     'default' => 'Default',
