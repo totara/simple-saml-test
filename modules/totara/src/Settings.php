@@ -10,7 +10,7 @@ namespace SimpleSAML\Module\totara;
  * the default are saved.
  *
  * Read on every request by metadata/saml20-idp-hosted.php and
- * metadata/saml20-sp-remote.php, by the totara:NameIDFormat authproc filter and
+ * metadata/saml20-sp-remote.php, by the totara:ResponseSettings authproc filter and
  * by the key transport hook in patches/totara-key-transport.php. Keys set in
  * custom-saml20-idp-hosted.php win over all of these.
  */
@@ -71,9 +71,10 @@ class Settings
             'signature_algorithm' => [
                 'group' => 'Signing',
                 'label' => 'Signature algorithm',
-                'help' => 'Used for responses, assertions and logout messages.',
+                'help' => 'Used for responses, assertions and logout messages. Match uses the algorithm the service provider signed its AuthnRequest with, then the one on its metadata signature, then rsa-sha256. Logout messages use rsa-sha256 with Match.',
                 'default' => 'rsa-sha256',
                 'options' => [
+                    'match' => 'Match the service provider',
                     'rsa-sha1' => 'rsa-sha1',
                     'rsa-sha256' => 'rsa-sha256',
                     'rsa-sha384' => 'rsa-sha384',
@@ -303,7 +304,8 @@ class Settings
                 'assertion' => ['saml20.sign.response' => false, 'saml20.sign.assertion' => true],
                 'none' => ['saml20.sign.response' => false, 'saml20.sign.assertion' => false],
             },
-            'signature_algorithm' => ['signature.algorithm' => match ($value) {
+            // match is applied per login by totara:ResponseSettings.
+            'signature_algorithm' => $value === 'match' ? [] : ['signature.algorithm' => match ($value) {
                 'rsa-sha1' => 'http://www.w3.org/2000/09/xmldsig#rsa-sha1',
                 'rsa-sha256' => 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
                 'rsa-sha384' => 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha384',
@@ -327,7 +329,7 @@ class Settings
                 'unspecified' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified',
             }],
             'assertion_lifetime' => ['assertion.lifetime' => $value],
-            // Only what the IdP metadata advertises. The totara:NameIDFormat
+            // Only what the IdP metadata advertises. The totara:ResponseSettings
             // filter decides what is sent.
             'nameid_format' => isset(self::NAMEID_FORMATS[$value]) ? ['NameIDFormat' => self::NAMEID_FORMATS[$value]] : [],
             default => [],

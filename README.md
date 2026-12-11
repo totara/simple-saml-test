@@ -186,6 +186,13 @@ in a mounted cert directory.
 **Signature algorithm** picks `rsa-sha1`, `rsa-sha256` (default), `rsa-sha384` or `rsa-sha512`. It is used for
 responses, assertions and logout messages.
 
+**Match the service provider** signs the response with the algorithm the service provider signed its AuthnRequest
+with. For Totara that is the IdP's "Signing algorithm" setting, when "Sign authentication requests" is on. If the
+AuthnRequest is unsigned, it uses the algorithm on the service provider's metadata signature (Totara's "Sign
+metadata"), and if that is unsigned too, rsa-sha256. Logout messages from the IdP always use rsa-sha256 with Match,
+because they are not tied to an AuthnRequest. The [service provider page](#service-provider-page) shows the algorithm
+of the last AuthnRequest.
+
 ### Signature Validation
 
 By default the IdP does not check the signatures on logout messages from service providers, so a service provider that
@@ -326,6 +333,24 @@ metadata in the service provider after changing it. See [Custom Users](#custom-u
 **Assertion lifetime** sets how long the assertion is valid for, in seconds, from when it is issued. The default is
 300. `NotBefore` is always 30 seconds before it is issued. Use a small value to test how the service provider handles
 an expired assertion or clock skew.
+
+### Service Provider Page
+
+Each service provider on Manage Service Providers has a **Settings** link to its own page. It shows what the IdP read
+from its metadata:
+
++ `WantAssertionsSigned`, `AuthnRequestsSigned` and `NameIDFormat`, and what the IdP does with each
++ each certificate, what it is used for, and when it expires
++ whether the metadata is signed, with which algorithm, and whether the signature checks out against a signing
+  certificate in the same metadata. There is no trust anchor, so a valid signature does not say who signed it. It only
+  shows that signing works, which is what Totara's "Sign metadata" setting needs testing for.
++ the signature algorithm of the last AuthnRequest from it, or that it was unsigned
+
+The metadata signature is checked when the metadata is fetched, because the IdP does not keep the raw XML. A service
+provider added before this was in place shows "Unknown" until you refresh it.
+
+The `example-userpass` auth source is `totara:UserPass`, which is `exampleauth:UserPass` plus a step that records the
+AuthnRequest's signature algorithm. [Custom Users](#custom-users) work the same as before.
 
 ### Status Page
 

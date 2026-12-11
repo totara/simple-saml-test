@@ -6,28 +6,49 @@ use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Module\saml\Auth\Process\AttributeNameID;
 use SimpleSAML\Module\saml\Auth\Process\PersistentNameID;
 use SimpleSAML\Module\saml\Auth\Process\TransientNameID;
+use SimpleSAML\Module\totara\Metadata\Manager;
+use SimpleSAML\Module\totara\RequestSignature;
 use SimpleSAML\Module\totara\Settings;
 
 /**
- * Makes sure there is a NameID value for the format the IdP will send.
+ * Applies the settings that depend on the login rather than only on the
+ * service provider's metadata, by changing the state SimpleSAMLphp builds the
+ * response from.
  *
- * SimpleSAMLphp sends the format from the AuthnRequest, then the one in the
- * service provider's metadata, but only when it finds a value for it in the
+ * NameID: SimpleSAMLphp sends the format from the AuthnRequest, then the one in
+ * the service provider's metadata, but only when it finds a value for it in the
  * state, and otherwise falls back to transient. Nothing makes a value for
  * unspecified or emailAddress by itself, so without this a service provider
- * asking for those always gets transient.
+ * asking for those always gets transient. With a format picked on the admin
+ * settings page, that format is forced. Otherwise the requested one gets a
+ * value.
  *
- * With a format picked on the admin settings page, that format is forced.
- * Otherwise the requested one gets a value. Runs before core:AttributeMap so
- * the attribute names are the ones in authsources.
+ * Signature algorithm: with "match", the response is signed with the
+ * algorithm the service provider signed its AuthnRequest with, then the one on
+ * its metadata signature.
+ *
+ * Runs before core:AttributeMap so the attribute names are the ones in
+ * authsources.
  */
-class NameIDFormat extends ProcessingFilter
+class ResponseSettings extends ProcessingFilter
 {
     /**
      * @param array $state
      * @return void
      */
     public function process(array &$state): void {
+        // Already logged in at the IdP: this runs in the SSO request itself.
+        RequestSignature::record($state);
+
+        $this->nameid($state);
+        $this->signature_algorithm($state);
+    }
+
+    /**
+     * @param array $state
+     * @return void
+     */
+    protected function nameid(array &$state): void {
         $forced = Settings::nameid_format();
         if ($forced !== null) {
             $this->generate($forced, $state);
@@ -45,6 +66,27 @@ class NameIDFormat extends ProcessingFilter
         }
         if (is_string($requested) && !isset($state['saml:NameID'][$requested])) {
             $this->generate($requested, $state);
+        }
+    }
+
+    /**
+     * @param array $state
+     * @return void
+     */
+    protected function signature_algorithm(array &$state): void {
+        if (Settings::value('signature_algorithm') !== 'match' || isset(Settings::custom()['signature.algorithm'])) {
+            return;
+        }
+
+        $algorithm = $state[RequestSignature::STATE_KEY] ?? null;
+        if ($algorithm === null && isset($state['SPMetadata']['entityid'])) {
+            $sp = Manager::make()->find_entity($state['SPMetadata']['entityid']);
+            $algorithm = $sp['entity']['signature']['algorithm'] ?? null;
+        }
+        if (is_string($algorithm)) {
+            // sendResponse() reads the service provider's config from the
+            // state, and its signature.algorithm wins over the IdP's.
+            $state['SPMetadata']['signature.algorithm'] = $algorithm;
         }
     }
 

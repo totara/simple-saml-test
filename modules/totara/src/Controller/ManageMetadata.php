@@ -128,6 +128,7 @@ class ManageMetadata {
                     'name' => $entity['name'],
                     'entity_id' => $entity['entity_id'],
                     'idp_login' => Module::getModuleURL('saml/idp/singleSignOnService', ['spentityid' => $entity['entity_id']]),
+                    'settings' => Module::getModuleURL('totara/sp', ['entity' => $entity['entity_id']]),
                 ];
             }
         }

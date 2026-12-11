@@ -1,0 +1,46 @@
+{% set pagetitle = name %}
+{% set frontpage_section = 'tmanage_metadata' %}
+{% extends "base.twig" %}
+
+{% block content %}
+    {%- include "@totara/x_menu.twig" %}
+
+    <h2>{{ name }}</h2>
+    <p>
+        <code>{{ entity_id }}</code><br>
+        <a href="{{ metadata_url }}">{{ '{totara:link_manage_metadata}'|trans }}</a> |
+        <a href="{{ view_url }}">View Metadata</a> |
+        <a href="{{ idp_login }}">IdP Login</a>
+    </p>
+
+    <h3>Read from its metadata</h3>
+    <p>
+        From <code>{{ url }}</code>, fetched {{ fetched }}. <a href="{{ refresh_url }}">Refresh</a> after changing the
+        service provider's settings.
+    </p>
+    <table class="attributes pure-table pure-table-striped">
+        {% for label, row in read %}
+        <tr>
+            <th>{{ label }}</th>
+            <td><code>{{ row[0] }}</code>{% if row[1] %}<br><small>{{ row[1] }}</small>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        <tr>
+            <th>Metadata signature</th>
+            <td>{{ signature.status }}{% if signature.detail %}<br><small>{{ signature.detail }}</small>{% endif %}</td>
+        </tr>
+        <tr>
+            <th>Last AuthnRequest</th>
+            <td>
+                {% if observed and observed.signed %}
+                Signed with <code>{{ observed.algorithm }}</code>, {{ observed.at }}
+                {% elseif observed %}
+                Unsigned, {{ observed.at }}
+                {% else %}
+                None seen yet
+                {% endif %}
+                <br><small>What "Match the service provider" uses for the signature algorithm.</small>
+            </td>
+        </tr>
+    </table>
+{% endblock %}

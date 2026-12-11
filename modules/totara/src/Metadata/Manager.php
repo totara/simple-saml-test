@@ -4,6 +4,7 @@ namespace SimpleSAML\Module\totara\Metadata;
 
 use SimpleSAML\Error\Exception;
 use SimpleSAML\Metadata\SAMLParser;
+use SimpleSAML\Module\totara\RequestSignature;
 use SimpleSAML\Utils;
 
 /**
@@ -64,7 +65,8 @@ class Manager
     public function get_metadata_file($hash, bool $raw = false): ?string {
         $path = $raw ? $hash : $this->get_metadata_file_path($hash);
 
-        return file_get_contents($path) ?? null;
+        $content = is_file($path) ? file_get_contents($path) : false;
+        return $content === false ? null : $content;
     }
 
     /**
@@ -197,6 +199,8 @@ class Manager
                 'entity_id' => $entity->getEntityId(),
                 'name' => $name,
                 'file' => $hash,
+                // The raw XML is not kept, so check the signature now.
+                'signature' => SignatureCheck::check($xml, $entity->getEntityId(), $data),
             ];
         }
 
@@ -224,6 +228,43 @@ class Manager
     }
 
     /**
+     * Find a service provider entity by its entity ID.
+     *
+     * @param string $entity_id
+     * @return array|null key (of its URL entry), url, fetched, entity (as stored) and metadata (parsed), or null
+     */
+    public function find_entity(string $entity_id): ?array {
+        foreach ($this->get_sp_list() as $key => $entry) {
+            foreach ($entry['entities'] ?? [] as $entity) {
+                if ($entity['entity_id'] === $entity_id) {
+                    $json = $this->get_metadata_file($entity['file']);
+                    return [
+                        'key' => $key,
+                        'url' => $entry['url'],
+                        'fetched' => $entry['fetched'],
+                        'entity' => $entity,
+                        'metadata' => $json ? (json_decode($json, true) ?? []) : [],
+                    ];
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return array Entity IDs of every service provider.
+     */
+    public function entity_ids(): array {
+        $ids = [];
+        foreach ($this->get_sp_list() as $entry) {
+            foreach ($entry['entities'] ?? [] as $entity) {
+                $ids[] = $entity['entity_id'];
+            }
+        }
+        return $ids;
+    }
+
+    /**
      * @param string $key
      * @return bool
      */
@@ -237,9 +278,10 @@ class Manager
         $entry = $this->sp_list[$key];
         $url = $entry['url'];
 
-        // Go through and delete each metadata file
+        // Go through and delete each metadata file, and what the IdP remembers about each entity
         foreach ($entry['entities'] as $entity) {
             @unlink($this->get_metadata_file_path($entity['file']));
+            RequestSignature::forget($entity['entity_id']);
         }
 
         unset($this->sp_list[$key]);
