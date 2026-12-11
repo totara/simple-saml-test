@@ -1,0 +1,6 @@
+{% if old_env_vars %}
+<div class="message-box warning">
+    {{ old_env_vars|join(', ') }} {{ old_env_vars|length > 1 ? 'are' : 'is' }} set but no longer used. These settings
+    are now on the IdP settings page.
+</div>
+{% endif %}

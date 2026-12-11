@@ -9,8 +9,8 @@
  * and rewrites the algorithm declarations to match.
  *
  * Copied into the vendored saml2 library at build time and called from the hook
- * added by patches/key-transport.patch. It does nothing unless the mounted IdP
- * config or a preset picked in the IdP session asks for it - see "Key Transport
+ * added by patches/key-transport.patch. It does nothing unless the admin
+ * settings page or the mounted IdP config asks for it - see "Key Transport
  * Algorithms" in the README.
  */
 
@@ -25,18 +25,23 @@ function totara_key_transport_config(): array {
         'mgf'    => 'sha256',     // MGF1 hash
     ];
 
-    $file = totara_key_transport_file_config();
-    $config = ($file ?? []) + $defaults;
-    $config['source'] = $file === null ? 'default' : 'file';
+    $config = $defaults;
+    $config['source'] = 'default';
 
-    // A preset picked on the login or settings page wins for the rest of that
-    // IdP session. The module class is only there when SimpleSAMLphp's
-    // autoloader is, so a bare CLI script skips this.
-    if (class_exists(\SimpleSAML\Module\totara\KeyTransport::class)) {
-        $preset = \SimpleSAML\Module\totara\KeyTransport::session_config();
-        if ($preset !== null) {
-            $config = ['source' => 'session'] + $preset + $config;
+    // The key transport picked on the admin settings page. The module class is
+    // only there when SimpleSAMLphp's autoloader is, so a bare CLI script skips
+    // this.
+    if (class_exists(\SimpleSAML\Module\totara\Settings::class)) {
+        $saved = \SimpleSAML\Module\totara\Settings::saved();
+        if (isset($saved['key_transport']) || isset($saved['key_transport_block'])) {
+            $config = ['source' => 'saved'] + \SimpleSAML\Module\totara\Settings::key_transport() + $config;
         }
+    }
+
+    // The mounted config wins over the settings page.
+    $file = totara_key_transport_file_config();
+    if ($file !== null) {
+        $config = ['source' => 'file'] + $file + $config;
     }
 
     return $config;

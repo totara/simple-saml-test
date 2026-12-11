@@ -4,9 +4,9 @@ use SimpleSAML\Module;
 use SimpleSAML\XHTML\Template;
 
 /**
- * Hook to add the modinfo module to the frontpage.
+ * Hook to add the IdP settings and Manage Service Providers pages to the admin menu.
  *
- * @param array &$links  The links on the frontpage, split into sections.
+ * @param Template &$template
  * @return void
  */
 function totara_hook_adminmenu(Template &$template): void
@@ -15,10 +15,7 @@ function totara_hook_adminmenu(Template &$template): void
     $inserted = false;
     foreach ($template->data['menu'] as $i => $link) {
         if (!$inserted && $i === 'logout') {
-            $new_menu['tmanage_metadata'] = [
-                'url' => Module::getModuleURL('totara/metadata'),
-                'name' => '{totara:link_manage_metadata}',
-            ];
+            $new_menu += totara_admin_menu_links();
             $inserted = true;
         }
 
@@ -26,11 +23,25 @@ function totara_hook_adminmenu(Template &$template): void
     }
 
     if (!$inserted) {
-        $new_menu['tmanage_metadata'] = [
-            'url' => Module::getModuleURL('totara/metadata'),
-            'name' => '{totara:link_manage_metadata}',
-        ];
+        $new_menu += totara_admin_menu_links();
     }
 
     $template->data['menu'] = $new_menu;
+}
+
+/**
+ * @return array The totara admin pages, as admin menu entries.
+ */
+function totara_admin_menu_links(): array
+{
+    return [
+        'tidp_settings' => [
+            'url' => Module::getModuleURL('totara/settings'),
+            'name' => '{totara:link_settings}',
+        ],
+        'tmanage_metadata' => [
+            'url' => Module::getModuleURL('totara/metadata'),
+            'name' => '{totara:link_manage_metadata}',
+        ],
+    ];
 }

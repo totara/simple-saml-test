@@ -1,0 +1,47 @@
+{% set pagetitle = '{totara:status:page_title}'|trans %}
+{% extends "base.twig" %}
+
+{% block content %}
+    <h2>{{ '{totara:status:page_title}'|trans }}</h2>
+    <p>
+        <a href="{{ settings_url }}">{{ '{totara:link_settings}'|trans }}</a> |
+        <a href="{{ metadata_url }}">{{ '{totara:link_manage_metadata}'|trans }}</a> |
+        <a href="{{ admin_url }}">Admin</a> |
+        <a href="{{ idp_metadata_url }}">IdP metadata</a> |
+        <a href="{{ idp_logout }}">Log out of the IdP</a>
+    </p>
+
+    {% include "@totara/old_env_vars.twig" %}
+
+    <table class="attributes pure-table pure-table-striped">
+        <tr><th>Entity ID</th><td><code>{{ entity_id }}</code></td></tr>
+        <tr><th>Service providers</th><td>{{ sp_count }}</td></tr>
+        <tr><th>Logged in at the IdP</th><td>{{ logged_in ? 'Yes' : 'No' }}</td></tr>
+    </table>
+
+    {% for group, rows in settings %}
+    <h3>{{ group }}</h3>
+    <table class="attributes pure-table pure-table-striped">
+        {% for key, row in rows %}
+        <tr>
+            <th>{{ row.label }}</th>
+            <td>{{ row.value_label }}{% if row.source != 'default' %} <small>({{ row.source }})</small>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% if group == 'Encryption' %}
+        <tr>
+            <th>Key transport sent</th>
+            <td>
+                {% if encryption %}
+                <code>{{ key_transport.mode }}</code>, block <code>{{ key_transport.block }}</code>,
+                OAEP digest <code>{{ key_transport.digest }}</code>, MGF1 <code>{{ key_transport.mgf }}</code>
+                <small>({{ key_transport.source }})</small>
+                {% else %}
+                Nothing is encrypted
+                {% endif %}
+            </td>
+        </tr>
+        {% endif %}
+    </table>
+    {% endfor %}
+{% endblock %}

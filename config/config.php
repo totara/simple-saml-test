@@ -810,8 +810,7 @@ $config = [
      * the 'theme.controller' configuration option to a class that implements the
      * \SimpleSAML\XHTML\TemplateControllerInterface interface to use it.
      */
-    // Gives the login page override the key transport picker's options.
-    'theme.controller' => 'SimpleSAML\\Module\\totara\\ThemeController',
+    //'theme.controller' => '',
 
     /*
      * Templating options
@@ -916,6 +915,9 @@ $config = [
      * Both Shibboleth and SAML 2.0
      */
     'authproc.idp' => [
+        // Forces the NameID format picked on the admin settings page. Before AttributeMap, see the filter.
+        5 => 'totara:NameIDFormat',
+
         /* Enable the authproc filter below to add URN prefixes to all attributes */
         10 => [
             'class' => 'core:AttributeMap', 'addurnprefix'
@@ -925,9 +927,6 @@ $config = [
 
         // Adopts language from attribute to use in UI
         30 => 'core:LanguageAdaptor',
-
-        // Saves the key transport picked on the login page into the session.
-        35 => 'totara:KeyTransport',
 
         /* When called without parameters, it will fallback to filter attributes 'the old way'
          * by checking the 'attributes' parameter in metadata on IdP hosted and SP remote.
