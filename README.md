@@ -10,7 +10,7 @@ We currently embed SimpleSAMLphp version **2.0.3**. If you'd like to test with t
 | Variable      | Description                                                                     |
 |---------------|---------------------------------------------------------------------------------|
 | `LISTEN_PORT` | The port used to access the service. Defaults to `8089`.                        |
-| `SITE_TITLE`  | Override the default site title, used when running multiple to tell them apart. |
+| `SITE_HEADER` | Override the default site title, used when running multiple to tell them apart. |
 | `CERTIFICATES` | Which signing keys the IdP uses: `default`, `rollover`, `new` or `expired`. See [Certificates](#certificates). |
 | `ENCRYPTION` | Whether the IdP encrypts assertions: `off` (default) or `on`. See [Encryption](#encryption). |
 | `SIGNATURE_VALIDATION` | Whether the IdP checks signatures on logout messages from service providers: `off` (default), `on` or `required`. See [Signature Validation](#signature-validation). |
@@ -79,7 +79,7 @@ services:
       - "8089:8089"
     environment:
       - LISTEN_PORT=8089
-      - SITE_TITLE="Testing"
+      - SITE_HEADER="Testing"
       - CERTIFICATES=default
     volumes:
       - saml2-certs:/var/www/html/cert
